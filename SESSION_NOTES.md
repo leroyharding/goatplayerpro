@@ -83,12 +83,20 @@ Following the blueprint in `C:\Users\leroy\.gemini\config\skills\debrid-streamin
 - **Mobile Bottom-Sheet Modals**: Media details and streams modals adapt to bottom-sheet dialogs with touch scrolling and auto-wrapping stream cards.
 - **Touch Ergonomics & Gestures**: Tactile `:active` button feedback, tap-to-toggle video OSD, and double-tap left/right (±10s seek) on video player.
 
+### 11. 🚀 Progressive Web App (PWA) Engine
+- **Web App Manifest (`manifest.json`)**: Configured for standalone mode with dark theme `#06070a`, responsive orientation, and multi-resolution PNG icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`).
+- **Service Worker (`sw.js`)**: Fast local caching for the app shell, fonts, and icons with bypass rules for real-time streaming & scraper APIs.
+- **Install App Trigger**: Direct "Install App" card in the mobile quick drawer with iOS Safari "Add to Home Screen" instructions and Android Chrome prompt integration.
+
 ---
 
 ## 🛠️ Key Functions Reference
 
 | Function | Purpose |
 | :--- | :--- |
+| `initPWAServiceWorker()` | Auto-registers sw.js service worker |
+| `triggerPWAInstall()` | Triggers install prompt on phone/tablet |
+| `openMobileMenu()` | Open mobile quick drawer bottom sheet |
 | `openMobileMenu()` | Open mobile quick drawer bottom sheet |
 | `closeMobileMenu()` | Dismiss mobile quick drawer |
 | `setupVideoTouchGestures()` | Touch tap & double-tap seek listener |
