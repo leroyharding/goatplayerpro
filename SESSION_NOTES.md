@@ -88,12 +88,24 @@ Following the blueprint in `C:\Users\leroy\.gemini\config\skills\debrid-streamin
 - **Service Worker (`sw.js`)**: Fast local caching for the app shell, fonts, and icons with bypass rules for real-time streaming & scraper APIs.
 - **Install App Trigger**: Direct "Install App" card in the mobile quick drawer with iOS Safari "Add to Home Screen" instructions and Android Chrome prompt integration.
 
+### 12. 🎛️ Multi-Source, Debrid & Indexer Filter Engine
+- **Two-Tier Coordinated Filter Bar**:
+  - **Row 1 (Source / Debrid)**: `All Sources`, `⚡ Any Debrid`, `⚡ Real-Debrid`, `⚡ All-Debrid`, `🚀 HdHub Fast`, `🎬 Torrentio`, `🏴‍☠️ ThePirateBay`, `🧲 Torrent P2P`, `NoTorrent`, `StreamViX` with dynamic stream count badges.
+  - **Row 2 (Resolution Quality)**: `All Qualities`, `4K UHD`, `1080p FHD`, `720p HD`, `SD` with dynamic resolution counts.
+- **Combined Dual-Axis Filtering**: Simultaneously filter by both Source/Debrid and Resolution quality with instant DOM updates.
+- **Reset Filters Quick-Action**: One-click filter reset button when a combination yields zero matches.
+
 ---
 
 ## 🛠️ Key Functions Reference
 
 | Function | Purpose |
 | :--- | :--- |
+| `renderStreamFilterPills(streams)` | Render multi-source & resolution filter pills with live counts |
+| `setStreamSourceFilter(sourceId)` | Filter streams by indexer or debrid provider |
+| `setStreamResolutionFilter(resId)` | Filter streams by resolution quality |
+| `getFilteredStreams()` | Combined multi-axis stream filter resolver |
+| `resetAllStreamFilters()` | Reset all active stream filters |
 | `initPWAServiceWorker()` | Auto-registers sw.js service worker |
 | `triggerPWAInstall()` | Triggers install prompt on phone/tablet |
 | `openMobileMenu()` | Open mobile quick drawer bottom sheet |

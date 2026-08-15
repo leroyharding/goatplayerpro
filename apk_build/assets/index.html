@@ -802,22 +802,48 @@
             padding: 30px;
         }
 
-        /* ─── Modern Stream Resolution Filter Pills ─── */
+        /* ─── Modern Stream Multi-Indexer & Resolution Filter Pills ─── */
+        .scraper-filter-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 12px 0 14px 0;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+        }
+        .scraper-filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .scraper-filter-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            min-width: 68px;
+            font-family: var(--font-space);
+        }
         .scraper-filter-row {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             align-items: center;
             overflow-x: auto;
-            padding: 4px 2px 8px 2px;
+            padding: 2px 2px 4px 2px;
             scrollbar-width: none;
+            flex: 1;
         }
         .scraper-filter-row::-webkit-scrollbar {
             display: none;
         }
         .scraper-filter-pill {
-            padding: 8px 20px;
+            padding: 7px 16px;
             border-radius: 9999px;
-            font-size: 0.88rem;
+            font-size: 0.82rem;
             font-weight: 600;
             color: var(--text-secondary);
             background: rgba(255, 255, 255, 0.05);
@@ -831,14 +857,18 @@
             font-family: var(--font-outfit);
             user-select: none;
         }
+        .scraper-filter-pill.pill-sm {
+            padding: 5px 12px;
+            font-size: 0.76rem;
+        }
         .scraper-filter-pill:hover,
         .scraper-filter-pill:focus,
         .scraper-filter-pill.focused-tv {
             background: rgba(255, 255, 255, 0.14) !important;
             color: #ffffff !important;
-            border-color: rgba(255, 255, 255, 0.3) !important;
+            border-color: rgba(255, 255, 255, 0.35) !important;
             box-shadow: var(--focus-ring) !important;
-            transform: scale(1.05) !important;
+            transform: scale(1.04) !important;
             outline: none !important;
         }
         .scraper-filter-pill.active {
@@ -847,7 +877,31 @@
             font-weight: 700 !important;
             border-color: transparent !important;
             box-shadow: 0 4px 18px rgba(6, 182, 212, 0.5) !important;
-            transform: scale(1.03) !important;
+            transform: scale(1.02) !important;
+        }
+        .scraper-filter-pill[data-source-filter="debrid"].active {
+            background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%) !important;
+            box-shadow: 0 4px 16px rgba(56, 189, 248, 0.5) !important;
+        }
+        .scraper-filter-pill[data-source-filter="rd"].active {
+            background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%) !important;
+            box-shadow: 0 4px 16px rgba(96, 165, 250, 0.5) !important;
+        }
+        .scraper-filter-pill[data-source-filter="ad"].active {
+            background: linear-gradient(135deg, #ea580c 0%, #fb923c 100%) !important;
+            box-shadow: 0 4px 16px rgba(251, 146, 60, 0.5) !important;
+        }
+        .scraper-filter-pill[data-source-filter="hdhub"].active {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.5) !important;
+        }
+        .scraper-filter-pill[data-source-filter="torrentio"].active {
+            background: linear-gradient(135deg, #7c3aed 0%, #a78bfa 100%) !important;
+            box-shadow: 0 4px 16px rgba(167, 139, 250, 0.5) !important;
+        }
+        .scraper-filter-pill[data-source-filter="p2p"].active {
+            background: linear-gradient(135deg, #475569 0%, #94a3b8 100%) !important;
+            box-shadow: 0 4px 16px rgba(148, 163, 184, 0.4) !important;
         }
         .scraper-filter-pill.disabled {
             opacity: 0.35;
@@ -5582,52 +5636,154 @@ function selectEpisodeAndScrape(season, episode, title) {
 }
 
 let currentRawStreams = [];
+let currentActiveSourceFilter = 'all';
 let currentActiveResolutionFilter = 'all';
 
 function renderStreamFilterPills(streams) {
     const container = document.getElementById('scraper-filter-pills');
     if (!container) return;
 
+    // Counts for Sources & Debrid
     const countAll = streams.length;
+    const countDebrid = streams.filter(s => s.type === 'rd' || s.type === 'ad').length;
+    const countRD = streams.filter(s => s.type === 'rd').length;
+    const countAD = streams.filter(s => s.type === 'ad').length;
+    const countP2P = streams.filter(s => s.type === 'free').length;
+    const countHdHub = streams.filter(s => (s.provider || '').toLowerCase().includes('hdhub') || s.type === 'hd').length;
+    const countTorrentio = streams.filter(s => (s.provider || '').toLowerCase().includes('torrentio')).length;
+    const countTPB = streams.filter(s => (s.provider || '').toLowerCase().includes('pirate')).length;
+    const countNoTorrent = streams.filter(s => (s.provider || '').toLowerCase().includes('notorrent')).length;
+    const countStreamViX = streams.filter(s => (s.provider || '').toLowerCase().includes('streamvix')).length;
+
+    // Counts for Resolutions
     const count4K = streams.filter(s => s.resolution === '4K').length;
     const count1080p = streams.filter(s => s.resolution === '1080p').length;
     const count720p = streams.filter(s => s.resolution === '720p').length;
     const countSD = streams.filter(s => s.resolution === 'SD' || s.resolution === 'CAM' || s.resolution === '480p').length;
 
-    const filters = [
-        { id: 'all', label: `All (${countAll})`, count: countAll },
-        { id: '4K', label: `4K (${count4K})`, count: count4K },
-        { id: '1080p', label: `1080p (${count1080p})`, count: count1080p },
-        { id: '720p', label: `720p (${count720p})`, count: count720p },
+    const sourceFilters = [
+        { id: 'all', label: `All Sources (${countAll})`, count: countAll },
+        ...(countDebrid > 0 ? [{ id: 'debrid', label: `⚡ Any Debrid (${countDebrid})`, count: countDebrid }] : []),
+        ...(countRD > 0 ? [{ id: 'rd', label: `⚡ Real-Debrid (${countRD})`, count: countRD }] : []),
+        ...(countAD > 0 ? [{ id: 'ad', label: `⚡ All-Debrid (${countAD})`, count: countAD }] : []),
+        ...(countHdHub > 0 ? [{ id: 'hdhub', label: `🚀 HdHub (${countHdHub})`, count: countHdHub }] : []),
+        ...(countTorrentio > 0 ? [{ id: 'torrentio', label: `🎬 Torrentio (${countTorrentio})`, count: countTorrentio }] : []),
+        ...(countTPB > 0 ? [{ id: 'tpb', label: `🏴‍☠️ ThePirateBay (${countTPB})`, count: countTPB }] : []),
+        ...(countP2P > 0 ? [{ id: 'p2p', label: `🧲 Torrent P2P (${countP2P})`, count: countP2P }] : []),
+        ...(countNoTorrent > 0 ? [{ id: 'notorrent', label: `NoTorrent (${countNoTorrent})`, count: countNoTorrent }] : []),
+        ...(countStreamViX > 0 ? [{ id: 'streamvix', label: `StreamViX (${countStreamViX})`, count: countStreamViX }] : [])
+    ];
+
+    const resFilters = [
+        { id: 'all', label: `All Qualities (${countAll})`, count: countAll },
+        { id: '4K', label: `4K UHD (${count4K})`, count: count4K },
+        { id: '1080p', label: `1080p FHD (${count1080p})`, count: count1080p },
+        { id: '720p', label: `720p HD (${count720p})`, count: count720p },
         { id: 'SD', label: `SD (${countSD})`, count: countSD }
     ];
 
-    container.innerHTML = filters.map(f => `
-        <button class="scraper-filter-pill ${currentActiveResolutionFilter === f.id ? 'active' : ''} ${f.count === 0 ? 'disabled' : ''}" 
-                tabindex="${f.count === 0 ? '-1' : '0'}" 
-                data-filter="${f.id}"
-                onclick="setStreamResolutionFilter('${f.id}')">
-            ${f.label}
-        </button>
-    `).join('');
+    container.innerHTML = `
+        <div class="scraper-filter-container">
+            <!-- Row 1: Indexers & Debrid Provider Filter -->
+            <div class="scraper-filter-group">
+                <span class="scraper-filter-label"><i data-lucide="layers" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:4px;"></i>Source:</span>
+                <div class="scraper-filter-row" id="filter-row-sources">
+                    ${sourceFilters.map(f => `
+                        <button class="scraper-filter-pill ${currentActiveSourceFilter === f.id ? 'active' : ''} ${f.count === 0 ? 'disabled' : ''}" 
+                                tabindex="${f.count === 0 ? '-1' : '0'}" 
+                                data-source-filter="${f.id}"
+                                onclick="setStreamSourceFilter('${f.id}')">
+                            ${f.label}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <!-- Row 2: Resolution Quality Filter -->
+            <div class="scraper-filter-group">
+                <span class="scraper-filter-label"><i data-lucide="tv" style="width:13px;height:13px;display:inline-block;vertical-align:middle;margin-right:4px;"></i>Quality:</span>
+                <div class="scraper-filter-row" id="filter-row-resolutions">
+                    ${resFilters.map(f => `
+                        <button class="scraper-filter-pill pill-sm ${currentActiveResolutionFilter === f.id ? 'active' : ''} ${f.count === 0 ? 'disabled' : ''}" 
+                                tabindex="${f.count === 0 ? '-1' : '0'}" 
+                                data-res-filter="${f.id}"
+                                onclick="setStreamResolutionFilter('${f.id}')">
+                            ${f.label}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+
+    lucide.createIcons();
+}
+
+function setStreamSourceFilter(sourceId) {
+    currentActiveSourceFilter = sourceId;
+    document.querySelectorAll('[data-source-filter]').forEach(pill => {
+        pill.classList.toggle('active', pill.getAttribute('data-source-filter') === sourceId);
+    });
+    applyCombinedStreamFilters();
 }
 
 function setStreamResolutionFilter(filterId) {
     currentActiveResolutionFilter = filterId;
-    
-    // Update pill states
-    document.querySelectorAll('.scraper-filter-pill').forEach(pill => {
-        pill.classList.toggle('active', pill.getAttribute('data-filter') === filterId);
+    document.querySelectorAll('[data-res-filter]').forEach(pill => {
+        pill.classList.toggle('active', pill.getAttribute('data-res-filter') === filterId);
     });
+    applyCombinedStreamFilters();
+}
 
-    // Filter streams
-    let filtered = currentRawStreams;
-    if (filterId === '4K') filtered = currentRawStreams.filter(s => s.resolution === '4K');
-    else if (filterId === '1080p') filtered = currentRawStreams.filter(s => s.resolution === '1080p');
-    else if (filterId === '720p') filtered = currentRawStreams.filter(s => s.resolution === '720p');
-    else if (filterId === 'SD') filtered = currentRawStreams.filter(s => s.resolution === 'SD' || s.resolution === 'CAM' || s.resolution === '480p');
+function getFilteredStreams() {
+    return currentRawStreams.filter(st => {
+        // 1. Resolution Check
+        if (currentActiveResolutionFilter !== 'all') {
+            if (currentActiveResolutionFilter === 'SD') {
+                if (st.resolution !== 'SD' && st.resolution !== 'CAM' && st.resolution !== '480p') return false;
+            } else if (st.resolution !== currentActiveResolutionFilter) {
+                return false;
+            }
+        }
 
+        // 2. Source & Type Check
+        if (currentActiveSourceFilter !== 'all') {
+            const prov = (st.provider || '').toLowerCase();
+            if (currentActiveSourceFilter === 'debrid') {
+                if (st.type !== 'rd' && st.type !== 'ad') return false;
+            } else if (currentActiveSourceFilter === 'rd') {
+                if (st.type !== 'rd') return false;
+            } else if (currentActiveSourceFilter === 'ad') {
+                if (st.type !== 'ad') return false;
+            } else if (currentActiveSourceFilter === 'p2p') {
+                if (st.type !== 'free') return false;
+            } else if (currentActiveSourceFilter === 'hdhub') {
+                if (!prov.includes('hdhub') && st.type !== 'hd') return false;
+            } else if (currentActiveSourceFilter === 'torrentio') {
+                if (!prov.includes('torrentio')) return false;
+            } else if (currentActiveSourceFilter === 'tpb') {
+                if (!prov.includes('pirate')) return false;
+            } else if (currentActiveSourceFilter === 'notorrent') {
+                if (!prov.includes('notorrent')) return false;
+            } else if (currentActiveSourceFilter === 'streamvix') {
+                if (!prov.includes('streamvix')) return false;
+            }
+        }
+
+        return true;
+    });
+}
+
+function applyCombinedStreamFilters() {
+    const filtered = getFilteredStreams();
     renderStreamCardsList(filtered);
+}
+
+function resetAllStreamFilters() {
+    currentActiveSourceFilter = 'all';
+    currentActiveResolutionFilter = 'all';
+    renderStreamFilterPills(currentRawStreams);
+    applyCombinedStreamFilters();
 }
 
 function renderStreamCardsList(streams) {
@@ -5636,10 +5792,13 @@ function renderStreamCardsList(streams) {
 
     if (!streams || streams.length === 0) {
         resultsList.innerHTML = `
-            <div style="text-align: center; padding: 45px 20px; color: var(--text-muted);">
+            <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
                 <i data-lucide="filter-x" style="width: 44px; height: 44px; margin-bottom: 12px; opacity: 0.5; stroke-width: 1.5;"></i>
-                <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-main);">No streams found for this resolution</div>
-                <div style="font-size: 0.82rem; margin-top: 6px;">Select "All" or choose a different resolution tab above.</div>
+                <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-main);">No matching streams found</div>
+                <div style="font-size: 0.82rem; margin-top: 6px;">Try selecting "All Sources" or "All Qualities" above.</div>
+                <button class="btn-secondary" style="margin: 16px auto 0 auto; padding: 8px 18px; font-size: 0.82rem; gap: 6px;" tabindex="0" onclick="resetAllStreamFilters()">
+                    <i data-lucide="rotate-ccw" style="width: 14px; height: 14px;"></i> Reset All Filters
+                </button>
             </div>
         `;
         lucide.createIcons();
@@ -5719,6 +5878,7 @@ async function startScrapeForCurrentMedia() {
     logsBox.innerHTML = `[System] Scraping target: ${title} ${subTitle}`;
 
     currentRawStreams = [];
+    currentActiveSourceFilter = 'all';
     currentActiveResolutionFilter = 'all';
 
     openModal('modal-scraper');
@@ -5744,11 +5904,11 @@ async function startScrapeForCurrentMedia() {
             return;
         }
 
-        // Render resolution filter pills with live counts
+        // Render multi-indexer & resolution filter pills with live counts
         renderStreamFilterPills(currentRawStreams);
 
-        // Render the filtered cards
-        setStreamResolutionFilter('all');
+        // Apply filters
+        applyCombinedStreamFilters();
 
     } catch (e) {
         document.getElementById('scraper-spinner').style.display = 'none';
