@@ -10,6 +10,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     
+    <!-- PWA & Mobile Web App Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#06070a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GoatPlayerPRO">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+    <link rel="shortcut icon" href="favicon.png">
+
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
@@ -2412,6 +2424,13 @@
                 </div>
                 <div class="mobile-drawer-title">System Info</div>
                 <div class="mobile-drawer-sub">App & Update Info</div>
+            </div>
+            <div class="mobile-drawer-card" id="drawer-card-pwa-install" onclick="triggerPWAInstall()">
+                <div class="mobile-drawer-icon" style="background: rgba(217, 70, 239, 0.2); color: #f0abfc;">
+                    <i data-lucide="download-cloud"></i>
+                </div>
+                <div class="mobile-drawer-title" id="drawer-pwa-title">Install App</div>
+                <div class="mobile-drawer-sub" id="drawer-pwa-sub">Add to Phone / Pad</div>
             </div>
         </div>
 
@@ -5914,6 +5933,50 @@ function startSplashScreen() {
     }
 }
 
+// ─── PWA Service Worker & Install Engine ─────────────────────────────────────
+let deferredPwaPrompt = null;
+
+function initPWAServiceWorker() {
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js')
+                .then(reg => console.log('PWA Service Worker registered:', reg.scope))
+                .catch(err => console.warn('PWA Service Worker registration failed:', err));
+        });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        const pwaCard = document.getElementById('drawer-card-pwa-install');
+        if (pwaCard) pwaCard.style.display = 'flex';
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPwaPrompt = null;
+        showToast('GoatPlayerPRO successfully installed!', 'sparkles');
+    });
+}
+
+function triggerPWAInstall() {
+    if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        deferredPwaPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                showToast('Installing GoatPlayerPRO...', 'download-cloud');
+            }
+            deferredPwaPrompt = null;
+        });
+    } else {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+            showToast('Tap Share (⎋) in Safari, then tap "Add to Home Screen" (➕)', 'smartphone');
+        } else {
+            showToast('To install: Open browser menu (⋮) and tap "Install App" or "Add to Home Screen"', 'smartphone');
+        }
+    }
+}
+
 // App Startup
 window.addEventListener('DOMContentLoaded', () => {
     initTVScaling();
@@ -5921,6 +5984,7 @@ window.addEventListener('DOMContentLoaded', () => {
     navigateTo('home');
     lucide.createIcons();
     initGamepadEngine();
+    initPWAServiceWorker();
     startSplashScreen();
 });
 </script>
