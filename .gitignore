@@ -1,0 +1,5 @@
+apk_build/bin/
+*.idsig
+.DS_Store
+Thumbs.db
+*.log
