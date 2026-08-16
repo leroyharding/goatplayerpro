@@ -2844,6 +2844,11 @@ function launchExternalPlayer(playerType) {
         return;
     }
     
+    // Cleanly close any open modals
+    closeModal('modal-scraper');
+    closeModal('modal-details');
+    closeModal('modal-player-chooser');
+    
     let resumePositionMs = 0;
     if (currentMedia) {
         const savedProgress = getContinueWatchingItem(currentMedia.id);
@@ -2854,14 +2859,38 @@ function launchExternalPlayer(playerType) {
     
     if (hasNativeBridge()) {
         const bridge = window.GoatPlayerPROBridge || window.LeePrimeBridge;
-        switch (playerType) {
-            case 'mx': bridge.playInMXPlayer(url, title, resumePositionMs); break;
-            case 'vlc': bridge.playInVLC(url, title, resumePositionMs); break;
-            case 'just': bridge.playInJustPlayer(url, title, resumePositionMs); break;
-            case 'default':
-            default: bridge.playInDefaultPlayer(url, title, resumePositionMs); break;
+        try {
+            switch (playerType) {
+                case 'mx':
+                    showToast('Launching MX Player...', 'film');
+                    if (typeof bridge.playInMXPlayer === 'function') bridge.playInMXPlayer(url, title, resumePositionMs);
+                    else if (typeof bridge.launchMXPlayer === 'function') bridge.launchMXPlayer(url, title);
+                    else if (typeof bridge.launchExternalPlayer === 'function') bridge.launchExternalPlayer(url, title);
+                    break;
+                case 'vlc':
+                    showToast('Launching VLC Media Player...', 'cone');
+                    if (typeof bridge.playInVLC === 'function') bridge.playInVLC(url, title, resumePositionMs);
+                    else if (typeof bridge.launchVLC === 'function') bridge.launchVLC(url, title);
+                    else if (typeof bridge.launchExternalPlayer === 'function') bridge.launchExternalPlayer(url, title);
+                    break;
+                case 'just':
+                    showToast('Launching Just Player...', 'play');
+                    if (typeof bridge.playInJustPlayer === 'function') bridge.playInJustPlayer(url, title, resumePositionMs);
+                    else if (typeof bridge.launchJustPlayer === 'function') bridge.launchJustPlayer(url, title);
+                    else if (typeof bridge.launchExternalPlayer === 'function') bridge.launchExternalPlayer(url, title);
+                    break;
+                case 'default':
+                default:
+                    showToast('Launching External Player...', 'play-circle');
+                    if (typeof bridge.playInDefaultPlayer === 'function') bridge.playInDefaultPlayer(url, title, resumePositionMs);
+                    else if (typeof bridge.launchExternalPlayer === 'function') bridge.launchExternalPlayer(url, title);
+                    break;
+            }
+            return;
+        } catch (err) {
+            console.warn('Native player bridge call error:', err);
+            showToast('Bridge error: ' + err.message, 'alert-triangle');
         }
-        return;
     }
     
     const cleanUrl = url.replace(/^https?:\/\//i, '');
@@ -2870,19 +2899,27 @@ function launchExternalPlayer(playerType) {
     
     switch (playerType) {
         case 'mx':
-            intentUrl = `intent://${cleanUrl}#Intent;scheme=${scheme};type=video/*;package=com.mxtech.videoplayer.ad;S.title=${encodeURIComponent(title)};end`;
+            showToast('Opening MX Player...', 'film');
+            intentUrl = `intent://${cleanUrl}#Intent;scheme=${scheme};type=video/*;package=com.mxtech.videoplayer.pro;S.title=${encodeURIComponent(title)};end`;
             break;
         case 'vlc':
+            showToast('Opening VLC Player...', 'cone');
             intentUrl = `intent://${cleanUrl}#Intent;scheme=${scheme};type=video/*;package=org.videolan.vlc;S.title=${encodeURIComponent(title)};end`;
             break;
         case 'just':
+            showToast('Opening Just Player...', 'play');
             intentUrl = `intent://${cleanUrl}#Intent;scheme=${scheme};type=video/*;package=com.brouken.player;S.title=${encodeURIComponent(title)};end`;
             break;
         default:
+            showToast('Opening External Player...', 'play-circle');
             intentUrl = `intent://${cleanUrl}#Intent;scheme=${scheme};type=video/*;S.title=${encodeURIComponent(title)};end`;
             break;
     }
-    window.location.href = intentUrl;
+    try {
+        window.location.href = intentUrl;
+    } catch (e) {
+        showToast('Could not open external player link', 'alert-circle');
+    }
 }
 
 window.onExternalPlayerResult = function(positionSec, durationSec) {
@@ -3022,26 +3059,30 @@ function handleDirectionalNav(direction) {
     }
 }
 
-// Global Key Listeners
+// Global Key Listeners (Normalized for Android TV, Firestick, Gamepads & Web Keyboards)
 window.addEventListener('keydown', (e) => {
-    switch (e.key) {
-        case 'ArrowUp':
-        case 'ArrowDown':
-        case 'ArrowLeft':
-        case 'ArrowRight':
+    const k = e.key;
+    const code = e.keyCode || e.which;
+
+    if (k === 'ArrowUp' || k === 'Up' || code === 38 || code === 19) {
+        e.preventDefault();
+        handleDirectionalNav('ArrowUp');
+    } else if (k === 'ArrowDown' || k === 'Down' || code === 40 || code === 20) {
+        e.preventDefault();
+        handleDirectionalNav('ArrowDown');
+    } else if (k === 'ArrowLeft' || k === 'Left' || code === 37 || code === 21) {
+        e.preventDefault();
+        handleDirectionalNav('ArrowLeft');
+    } else if (k === 'ArrowRight' || k === 'Right' || code === 39 || code === 22) {
+        e.preventDefault();
+        handleDirectionalNav('ArrowRight');
+    } else if (k === 'Enter' || k === 'Select' || k === 'Accept' || k === 'OK' || code === 13 || code === 23 || code === 66) {
+        if (focusedElement && focusedElement.tagName !== 'INPUT' && focusedElement.tagName !== 'SELECT') {
             e.preventDefault();
-            handleDirectionalNav(e.key);
-            break;
-        case 'Enter':
-            if (focusedElement && focusedElement.tagName !== 'INPUT' && focusedElement.tagName !== 'SELECT') {
-                e.preventDefault();
-                focusedElement.click();
-            }
-            break;
-        case 'Backspace':
-        case 'Escape':
-            handleBackAction(e);
-            break;
+            focusedElement.click();
+        }
+    } else if (k === 'Backspace' || k === 'Escape' || k === 'Back' || k === 'GoBack' || code === 8 || code === 27 || code === 4) {
+        handleBackAction(e);
     }
 });
 
@@ -3316,6 +3357,23 @@ function openModal(modalId) {
         modal.classList.add('open');
         lucide.createIcons();
         setTimeout(() => {
+            if (modalId === 'modal-details') {
+                const playBtn = document.getElementById('btn-details-play');
+                if (playBtn && playBtn.offsetParent !== null && window.getComputedStyle(playBtn).display !== 'none') {
+                    setFocus(playBtn);
+                    return;
+                }
+            } else if (modalId === 'modal-scraper') {
+                const firstCard = modal.querySelector('.stream-card-v2, .stream-card, .btn-primary');
+                if (firstCard) { setFocus(firstCard); return; }
+            } else if (modalId === 'modal-player-chooser') {
+                const pref = localStorage.getItem('GoatPlayerPRO_preferred_player') || 'vlc';
+                const opt = modal.querySelector(`[onclick*="'${pref}'"]`) || modal.querySelector('.stream-card');
+                if (opt) { setFocus(opt); return; }
+            } else if (modalId === 'modal-trailer') {
+                const streamBtn = modal.querySelector('.btn-primary');
+                if (streamBtn) { setFocus(streamBtn); return; }
+            }
             const focusables = getVisibleFocusables();
             if (focusables.length > 0) setFocus(focusables[0]);
         }, 100);
@@ -5859,6 +5917,12 @@ function renderStreamCardsList(streams) {
     }).join('');
 
     lucide.createIcons();
+    setTimeout(() => {
+        if (activeModal === 'modal-scraper') {
+            const firstStream = document.querySelector('#scraper-results-list .stream-card-v2, #scraper-results-list .stream-card');
+            if (firstStream) setFocus(firstStream);
+        }
+    }, 80);
 }
 
 async function startScrapeForCurrentMedia() {

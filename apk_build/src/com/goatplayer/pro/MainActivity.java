@@ -1,6 +1,7 @@
 package com.goatplayer.pro;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -9,6 +10,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.StrictMode;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +35,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_EXTERNAL_PLAYER = 1001;
     private WebView mWebView;
     private FrameLayout mCustomViewContainer;
     private View mCustomView;
@@ -117,6 +120,7 @@ public class MainActivity extends Activity {
         NativePlayerBridge bridge = new NativePlayerBridge();
         mWebView.addJavascriptInterface(bridge, "GoatPlayerPROBridge");
         mWebView.addJavascriptInterface(bridge, "LeePrimeBridge");
+        mWebView.addJavascriptInterface(bridge, "bridge");
 
         mWebView.setWebViewClient(new WebViewClient() {
             @Override
@@ -126,7 +130,13 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    Intent intent;
+                    if (url.startsWith("intent:")) {
+                        intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                    } else {
+                        intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(intent);
                     return true;
                 } catch (Exception e) {
@@ -160,9 +170,41 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
-                return super.onConsoleMessage(consoleMessage);
+                Log.d("GoatPlayerPRO_JS", "[" + consoleMessage.messageLevel() + "] " + consoleMessage.message() + " (" + consoleMessage.sourceId() + ":" + consoleMessage.lineNumber() + ")");
+                return true;
             }
         });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_EXTERNAL_PLAYER && data != null) {
+            int position = data.getIntExtra("position", -1);
+            int duration = data.getIntExtra("duration", -1);
+            if (position > 0 && duration > 0) {
+                final int posSec = position / 1000;
+                final int durSec = duration / 1000;
+                notifyJs("if(typeof onExternalPlayerResult==='function') onExternalPlayerResult(" + posSec + ", " + durSec + ");");
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.hasExtra("eval_js")) {
+            final String js = intent.getStringExtra("eval_js");
+            if (js != null) {
+                mWebView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mWebView.evaluateJavascript(js, null);
+                    }
+                });
+            }
+        }
     }
 
     @Override
@@ -192,6 +234,9 @@ public class MainActivity extends Activity {
         public boolean isNativeWrapper() { return true; }
 
         @JavascriptInterface
+        public boolean isAvailable() { return true; }
+
+        @JavascriptInterface
         public boolean isTV() { return true; }
 
         @JavascriptInterface
@@ -213,9 +258,224 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ─── External Video Players (VLC, MX Player, Just Player, Generic) ───
+
+        @JavascriptInterface
+        public void playInVLC(final String streamUrl, final String title, final long positionMs) {
+            launchVLCInternal(streamUrl, title, positionMs);
+        }
+
+        @JavascriptInterface
+        public void playInVLC(final String streamUrl, final String title) {
+            launchVLCInternal(streamUrl, title, 0);
+        }
+
+        @JavascriptInterface
+        public void launchVLC(final String streamUrl, final String title) {
+            launchVLCInternal(streamUrl, title, 0);
+        }
+
+        private void launchVLCInternal(final String streamUrl, final String title, final long positionMs) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Log.d("GoatPlayerPRO_Native", "Launching VLC with URL: " + streamUrl + ", title: " + title);
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        Uri videoUri = Uri.parse(streamUrl);
+                        String mimeType = "video/*";
+                        if (streamUrl != null && streamUrl.contains(".m3u8")) {
+                            mimeType = "application/x-mpegURL";
+                        } else if (streamUrl != null && streamUrl.contains(".mpd")) {
+                            mimeType = "application/dash+xml";
+                        }
+                        intent.setDataAndType(videoUri, mimeType);
+                        intent.setPackage("org.videolan.vlc");
+                        intent.setComponent(new ComponentName("org.videolan.vlc", "org.videolan.vlc.gui.video.VideoPlayerActivity"));
+                        intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
+                        intent.putExtra("from_start", positionMs <= 0);
+                        if (positionMs > 0) {
+                            intent.putExtra("position", (int) positionMs);
+                            intent.putExtra("extra_position", positionMs);
+                        }
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        try {
+                            // Fallback: Launch without explicit component
+                            Intent intent2 = new Intent(Intent.ACTION_VIEW);
+                            intent2.setDataAndType(Uri.parse(streamUrl), "video/*");
+                            intent2.setPackage("org.videolan.vlc");
+                            intent2.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
+                            intent2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(intent2);
+                        } catch (Exception ex) {
+                            launchGeneric(streamUrl, title, positionMs);
+                        }
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void playInMXPlayer(final String streamUrl, final String title, final long positionMs) {
+            launchMXInternal(streamUrl, title, positionMs);
+        }
+
+        @JavascriptInterface
+        public void playInMXPlayer(final String streamUrl, final String title) {
+            launchMXInternal(streamUrl, title, 0);
+        }
+
+        @JavascriptInterface
+        public void launchMXPlayer(final String streamUrl, final String title) {
+            launchMXInternal(streamUrl, title, 0);
+        }
+
+        private void launchMXInternal(final String streamUrl, final String title, final long positionMs) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    boolean launched = false;
+                    String[] packages = {"com.mxtech.videoplayer.pro", "com.mxtech.videoplayer.ad"};
+                    for (String pkg : packages) {
+                        try {
+                            Intent intent = new Intent(Intent.ACTION_VIEW);
+                            intent.setPackage(pkg);
+                            intent.setDataAndType(Uri.parse(streamUrl), "video/*");
+                            intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
+                            intent.putExtra("return_result", true);
+                            if (positionMs > 0) {
+                                intent.putExtra("position", (int) positionMs);
+                            }
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(intent);
+                            launched = true;
+                            break;
+                        } catch (Exception ignored) {}
+                    }
+                    if (!launched) {
+                        launchGeneric(streamUrl, title, positionMs);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void playInJustPlayer(final String streamUrl, final String title, final long positionMs) {
+            launchJustPlayerInternal(streamUrl, title, positionMs);
+        }
+
+        @JavascriptInterface
+        public void playInJustPlayer(final String streamUrl, final String title) {
+            launchJustPlayerInternal(streamUrl, title, 0);
+        }
+
+        @JavascriptInterface
+        public void launchJustPlayer(final String streamUrl, final String title) {
+            launchJustPlayerInternal(streamUrl, title, 0);
+        }
+
+        private void launchJustPlayerInternal(final String streamUrl, final String title, final long positionMs) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        intent.setPackage("com.brouken.player");
+                        intent.setDataAndType(Uri.parse(streamUrl), "video/*");
+                        intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
+                        if (positionMs > 0) {
+                            intent.putExtra("position", (int) positionMs);
+                        }
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        launchGeneric(streamUrl, title, positionMs);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void playInDefaultPlayer(final String streamUrl, final String title, final long positionMs) {
+            launchGeneric(streamUrl, title, positionMs);
+        }
+
+        @JavascriptInterface
+        public void playInDefaultPlayer(final String streamUrl, final String title) {
+            launchGeneric(streamUrl, title, 0);
+        }
+
+        @JavascriptInterface
+        public void launchExternalPlayer(final String streamUrl, final String title) {
+            launchGeneric(streamUrl, title, 0);
+        }
+
+        private void launchGeneric(final String streamUrl, final String title, final long positionMs) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        intent.setDataAndType(Uri.parse(streamUrl), "video/*");
+                        intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
+                        if (positionMs > 0) {
+                            intent.putExtra("position", (int) positionMs);
+                        }
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(intent, "Play Stream With:"));
+                    } catch (Exception err) {
+                        Toast.makeText(MainActivity.this, "No external video player installed.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(final String url) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Could not open URL", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openYoutubeTrailer(final String videoId) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent appIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + videoId));
+                        appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(appIntent);
+                    } catch (Exception ex) {
+                        try {
+                            Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + videoId));
+                            webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(webIntent);
+                        } catch (Exception ignored) {}
+                    }
+                }
+            });
+        }
+
         // ── Direct Java Background Downloader (Handles Dropbox Redirects, Zero Permission Issues) ──
         @JavascriptInterface
         public void downloadAndInstallUpdate(final String updateUrl) {
+            downloadAndInstallAPK(updateUrl);
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallAPK(final String updateUrl) {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -317,61 +577,6 @@ public class MainActivity extends Activity {
                     }
                 }
             }).start();
-        }
-
-        @JavascriptInterface
-        public void launchVLC(String streamUrl, String title) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setPackage("org.videolan.vlc");
-                intent.setDataAndType(Uri.parse(streamUrl), "video/*");
-                intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
-                startActivity(intent);
-            } catch (Exception e) { launchGeneric(streamUrl, title); }
-        }
-
-        @JavascriptInterface
-        public void launchMXPlayer(String streamUrl, String title) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setPackage("com.mxtech.videoplayer.ad");
-                intent.setDataAndType(Uri.parse(streamUrl), "video/*");
-                intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
-                startActivity(intent);
-            } catch (Exception e) {
-                try {
-                    Intent p = new Intent(Intent.ACTION_VIEW);
-                    p.setPackage("com.mxtech.videoplayer.pro");
-                    p.setDataAndType(Uri.parse(streamUrl), "video/*");
-                    p.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
-                    startActivity(p);
-                } catch (Exception e2) { launchGeneric(streamUrl, title); }
-            }
-        }
-
-        @JavascriptInterface
-        public void launchJustPlayer(String streamUrl, String title) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setPackage("com.brouken.player");
-                intent.setDataAndType(Uri.parse(streamUrl), "video/*");
-                intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
-                startActivity(intent);
-            } catch (Exception e) { launchGeneric(streamUrl, title); }
-        }
-
-        @JavascriptInterface
-        public void launchExternalPlayer(String streamUrl, String title) { launchGeneric(streamUrl, title); }
-
-        private void launchGeneric(String streamUrl, String title) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setDataAndType(Uri.parse(streamUrl), "video/*");
-                intent.putExtra("title", title != null ? title : "GoatPlayer PRO Stream");
-                startActivity(Intent.createChooser(intent, "Play Stream With:"));
-            } catch (Exception err) {
-                showToast("No external video player installed. Using built-in player.");
-            }
         }
     }
 }

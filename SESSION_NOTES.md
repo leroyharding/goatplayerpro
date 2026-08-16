@@ -93,7 +93,12 @@ Following the blueprint in `C:\Users\leroy\.gemini\config\skills\debrid-streamin
   - **Row 1 (Source / Debrid)**: `All Sources`, `⚡ Any Debrid`, `⚡ Real-Debrid`, `⚡ All-Debrid`, `🚀 HdHub Fast`, `🎬 Torrentio`, `🏴‍☠️ ThePirateBay`, `🧲 Torrent P2P`, `NoTorrent`, `StreamViX` with dynamic stream count badges.
   - **Row 2 (Resolution Quality)**: `All Qualities`, `4K UHD`, `1080p FHD`, `720p HD`, `SD` with dynamic resolution counts.
 - **Combined Dual-Axis Filtering**: Simultaneously filter by both Source/Debrid and Resolution quality with instant DOM updates.
-- **Reset Filters Quick-Action**: One-click filter reset button when a combination yields zero matches.
+### 13. 🚀 Seamless External Video Player Engine (VLC, MX Player Pro, Just Player)
+- **Direct Native Intent Integration**: Overloaded `@JavascriptInterface` bridge methods (`playInVLC`, `playInMXPlayer`, `playInJustPlayer`, `playInDefaultPlayer`) with Android `startActivity(intent)` flags (`FLAG_ACTIVITY_NEW_TASK | FLAG_GRANT_READ_URI_PERMISSION`).
+- **Android 11+ Package Visibility**: Added `<queries>` block in `AndroidManifest.xml` explicitly declaring `org.videolan.vlc`, `com.mxtech.videoplayer.pro`, `com.mxtech.videoplayer.ad`, and `com.brouken.player` for modern Android TV & Fire OS.
+- **Direct VideoPlayerActivity Targeting**: Targeted `org.videolan.vlc.gui.video.VideoPlayerActivity` with automatic fallback to generic system chooser.
+- **TV Remote Auto-Focus & Key Navigation**: Normalized D-pad keys, OK/Select buttons (`KEYCODE_DPAD_CENTER`, `13`, `23`, `66`), and auto-focused primary action buttons (`btn-details-play`, first stream card in scraper results) for 100% remote navigation.
+- **Verified on BlueStacks Emulator**: Tested and verified live on BlueStacks `127.0.0.1:5556` with full-screen VLC playback.
 
 ---
 
